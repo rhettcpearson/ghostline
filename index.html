@@ -1956,7 +1956,13 @@ const Scene = {
     this.particles = [];
   },
   reset(){
-    for (const m of this.meshes.values()) this.scene.remove(m.mesh);
+    for (const m of this.meshes.values()) this.scene.remove(m.grp);
+    // also sweep up any card still flying off the table from the last game
+    for (const o of this.scene.children.slice()) if (o.userData && o.userData.card) this.scene.remove(o);
+    this.tweens = []; this.hoverCard = null;
+    for (const P of this.particles) this.scene.remove(P.pts); this.particles = [];
+    if (this.token){ this.token.visible = false; this.trail.forEach(t => t.visible = false); this.trailPts = []; }
+    this.lookGoal.copy(this.camLook); this.camGoal.copy(this.camBase);
     for (const l of this.labels.values()) this.scene.remove(l.sprite);
     for (const z of this.zones) this.scene.remove(z.mesh);
     this.meshes.clear(); this.labels.clear(); this.zones = [];
@@ -2863,6 +2869,7 @@ const Main = {
     $('bBack').onclick = () => { Sound.play('ui'); this.title(); };
   },
   persist(){ store.set('gl_campaign', JSON.stringify(this.save)); },
+  clearBoard(){ if (g){ g.dead = true; } Scene.reset(); UI.hideZoom(); UI.closeRunPanel(); },
   async briefing(){
     const s = this.save, m = STORY.missions[s.mission];
     this.show(null);
@@ -2909,7 +2916,7 @@ const Main = {
   async corpTutorialEnd(w, why){
     Tutorial.stop();
     await UI.gameOverModal(w === C, w === C ? 'TUTORIAL COMPLETE' : 'NETWORK BREACHED', this.reasonText(w, why), [{label: 'Continue', value: 1, cls: 'primary'}]);
-    this.show(null);
+    this.show(null); this.clearBoard();
     await Dialog.play(w === C ? STORY.corpTutorialWin : STORY.corpTutorialLose);
     this.title();
   },
@@ -2973,12 +2980,12 @@ const Main = {
     const s = this.save2, m = STORY2.missions[s.mission];
     if (w !== C){
       const v = await UI.gameOverModal(false, 'SHARDS STOLEN', this.reasonText(w, why), [{label: 'Retry mission', value: 'retry', cls: 'primary'}, {label: 'Main menu', value: 'menu', cls: 'ghost'}]);
-      this.show(null); await Dialog.play(this.voiceLines(STORY2.lose, s.corpId));
+      this.show(null); this.clearBoard(); await Dialog.play(this.voiceLines(STORY2.lose, s.corpId));
       if (v === 'retry') this.briefing2(); else this.title();
       return;
     }
     await UI.gameOverModal(true, 'NETWORK SECURED', this.reasonText(w, why), [{label: 'Continue', value: 1, cls: 'primary'}]);
-    this.show(null);
+    this.show(null); this.clearBoard();
     await Dialog.play(this.voiceLines(m.win, s.corpId));
     s.mission++;
     if (s.mission >= 3){
@@ -2998,7 +3005,7 @@ const Main = {
   async tutorialEnd(w, why){
     Tutorial.stop();
     await UI.gameOverModal(w === R, w === R ? 'TUTORIAL COMPLETE' : 'CONNECTION LOST', this.reasonText(w, why), [{label: 'Continue', value: 1, cls: 'primary'}]);
-    this.show(null);
+    this.show(null); this.clearBoard();
     await Dialog.play(w === R ? STORY.tutorialWin : STORY.tutorialLose);
     if (w === R) store.set('gl_tutorial_done', '1');
     this.title();
@@ -3007,12 +3014,12 @@ const Main = {
     const s = this.save, m = STORY.missions[s.mission];
     if (w !== R){
       const v = await UI.gameOverModal(false, 'MISSION FAILED', this.reasonText(w, why), [{label: 'Retry mission', value: 'retry', cls: 'primary'}, {label: 'Main menu', value: 'menu', cls: 'ghost'}]);
-      this.show(null); await Dialog.play(STORY.lose);
+      this.show(null); this.clearBoard(); await Dialog.play(STORY.lose);
       if (v === 'retry') this.briefing(); else this.title();
       return;
     }
     await UI.gameOverModal(true, 'MISSION COMPLETE', this.reasonText(w, why), [{label: 'Continue', value: 1, cls: 'primary'}]);
-    this.show(null);
+    this.show(null); this.clearBoard();
     await Dialog.play(m.win.map(l => l[0] === 'RUNNER' ? [s.runnerId, l[1] || STORY.runnerOutro[s.runnerId]] : l));
     s.mission++;
     if (s.mission >= 3){
@@ -3041,7 +3048,7 @@ const Main = {
   }
 };
 window.addEventListener('load', () => PixArt.load().then(() => Main.init()));
-window.__gl = {get g(){ return g; }, A, UI, Main, DEFS, Scene, CorpPlayer, AI}; window.__RD = RUNNER_DECKS; window.__CD = CORP_DECKS; window.__beat = Beat; window.__snd = () => Sound.ctx ? Sound.ctx.state : "none";
+window.__gl = {get g(){ return g; }, A, UI, Main, DEFS, Scene, CorpPlayer, AI, endGame}; window.__RD = RUNNER_DECKS; window.__CD = CORP_DECKS; window.__beat = Beat; window.__snd = () => Sound.ctx ? Sound.ctx.state : "none";
 
 </script>
 </body>
